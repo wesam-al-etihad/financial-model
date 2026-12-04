@@ -603,23 +603,23 @@
                 return 'opacity-20 grayscale blur-[2px] transition-all duration-500';
             };
 
-            const [projectionYears, setProjectionYears] = useState(initialSavedState.projectionYears || 5);
+            const [projectionYears, setProjectionYears] = useState(initialSavedState.projectionYears || 20);
             const [discountRate, setDiscountRate] = useState(initialSavedState.discountRate || 10);
             const [fundingSettings, setFundingSettings] = useState(initialSavedState.fundingSettings || { type: 'external', bwAmount: 0 });
             
             const [landAreas, setLandAreas] = useState(initialSavedState.landAreas || {
-                width: 30, totalDepth: 30, parkingDepth: 6, buildingDepth: 10, sideSetback: 2, shopWidth: 4, hasStairs: false, stairsWidth: 2.5
+                width: 50, totalDepth: 33, parkingDepth: 6, buildingDepth: 10, sideSetback: 2, shopWidth: 5, hasStairs: false, stairsWidth: 2.5
             });
 
             const [costSettings, setCostSettings] = useState(initialSavedState.costSettings || {
-                skeletonCostPerSqm: 650, finishingCostPerSqm: 850, basementSkeletonCostPerSqm: 650, basementFinishingCostPerSqm: 550, landscapeCostPerSqm: 250, landscapeFurnishingCost: 100000, rooftopFinishingCostPerSqm: 0, rooftopFurnishingCost: 0,
+                skeletonCostPerSqm: 650, finishingCostPerSqm: 850, basementSkeletonCostPerSqm: 0, basementFinishingCostPerSqm: 0, landscapeCostPerSqm: 250, landscapeFurnishingCost: 150000, rooftopFinishingCostPerSqm: 0, rooftopFurnishingCost: 0,
                 feasibilityTotal: 10000, designTotal: 50000, supervisionTotal: 30000, permitTotal: 20000,
                 insuranceTotal: 10000, mgmtTotal: 30000, utilityTotal: 50000, advertisingFenceTotal: 25000, otherIndirect: [], reservePct: 3 
             });
 
             const [rentSettings, setRentSettings] = useState(initialSavedState.rentSettings || {
-                shopSales: { 0: 6000, 1: 5000, 2: 4000, 3: 4500, 4: 4000, 5: 5000 }, defaultDailySales: 3000, revenueSharePct: 10, occupancyRate: 90, 
-                annualLandRent: 350000, annualOtherOpex: 220000,
+                shopSales: {}, defaultDailySales: 50000 / 9, revenueSharePct: 10, occupancyRate: 90, 
+                annualLandRent: 850000, annualOtherOpex: 220000,
                 leasingScenario: 'revenue_share', fixedRentParams: {}, defaultFixedRent: 15000
             });
 
