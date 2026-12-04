@@ -4,6 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>دراسة الجدوى الاستثمارية لمشروع مجمع تجاري للمطاعم والمقاهي | Commercial Plaza Feasibility</title>
+    <meta name="description" content="دراسة الجدوى الاستثمارية لمشروع مجمع تجاري للمقاهي — بيلد وايز">
+    <meta property="og:title" content="دراسة الجدوى الاستثمارية لمشروع مجمع تجاري للمقاهي">
+    <meta property="og:description" content="التحليل المالي الكامل للمشروع — بيلد وايز | Build Wise">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="بيلد وايز | Build Wise">
+    <meta name="twitter:card" content="summary">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100..900&display=swap" rel="stylesheet">
     
     <script src="https://cdn.tailwindcss.com"></script>
@@ -173,6 +179,12 @@
             }
             return null;
         };
+
+        const safeLocalGet = (key) => { try { return window.localStorage ? window.localStorage.getItem(key) : null; } catch (e) { return null; } };
+        const safeLocalSet = (key, value) => { try { if (window.localStorage) window.localStorage.setItem(key, value); return true; } catch (e) { return false; } };
+
+        // رابط النسخة المنشورة؛ يُستخدم عند فتح الملف محلياً (file://) حتى يكون رابط المشاركة صالحاً للآخرين
+        const PUBLISHED_BASE_URL = 'https://buildwise-model.github.io/financial-model/';
 
         // ترميز بيانات الدراسة داخل الرابط لمشاركتها مع أي شخص يفتح الرابط
         const encodeStateToHash = (state) => {
@@ -542,7 +554,7 @@
                     loadedFromLink = true;
                 } else {
                     let localState = null, embeddedState = null;
-                    const local = localStorage.getItem('buildwise_plaza_data');
+                    const local = safeLocalGet('buildwise_plaza_data');
                     if (local) localState = JSON.parse(local);
                     const stateEl = document.getElementById('app-state-data');
                     if (stateEl && stateEl.textContent) {
@@ -560,6 +572,12 @@
             const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1024 : false));
             const [isPrintingMode, setIsPrintingMode] = useState(false);
             const [saveMessage, setSaveMessage] = useState('');
+            const [shareUrl, setShareUrl] = useState('');
+            const [shareCopied, setShareCopied] = useState(false);
+            const [shortUrl, setShortUrl] = useState('');
+            const [shortBusy, setShortBusy] = useState(false);
+            const [shortError, setShortError] = useState('');
+            const shareInputRef = useRef(null);
             
             const [hoveredDimension, setHoveredDimension] = useState(null);
             const [lockedDimension, setLockedDimension] = useState(null);
@@ -662,23 +680,62 @@
 
             const handleSaveData = () => {
                 const currentState = { projectionYears, discountRate, landAreas, costSettings, rentSettings, profitDistSettings, fundingSettings, savedAt: Date.now() };
-                localStorage.setItem('buildwise_plaza_data', JSON.stringify(currentState));
-                try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#data=' + encodeStateToHash(currentState)); } catch (e) {}
+                safeLocalSet('buildwise_plaza_data', JSON.stringify(currentState));
+                if (window.location.protocol !== 'file:' && window.location.host) {
+                    try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#data=' + encodeStateToHash(currentState)); } catch (e) {}
+                }
                 setSaveMessage('تم الحفظ بنجاح');
                 setTimeout(() => setSaveMessage(''), 3000);
             };
 
+            const buildShareUrl = (state) => {
+                const isLocalFile = window.location.protocol === 'file:' || !window.location.host;
+                const base = isLocalFile ? PUBLISHED_BASE_URL : (window.location.origin + window.location.pathname + window.location.search);
+                return base + '#data=' + encodeStateToHash(state);
+            };
+
             const handleShareLink = () => {
                 const currentState = { projectionYears, discountRate, landAreas, costSettings, rentSettings, profitDistSettings, fundingSettings, savedAt: Date.now() };
-                localStorage.setItem('buildwise_plaza_data', JSON.stringify(currentState));
-                const url = window.location.origin + window.location.pathname + window.location.search + '#data=' + encodeStateToHash(currentState);
-                try { window.history.replaceState(null, '', url); } catch (e) {}
-                const done = () => { setSaveMessage('تم نسخ رابط المشاركة'); setTimeout(() => setSaveMessage(''), 3500); };
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(url).then(done).catch(() => { window.prompt('انسخ رابط الدراسة:', url); });
-                } else {
-                    window.prompt('انسخ رابط الدراسة:', url);
+                safeLocalSet('buildwise_plaza_data', JSON.stringify(currentState));
+                const url = buildShareUrl(currentState);
+                if (window.location.protocol !== 'file:' && window.location.host) {
+                    try { window.history.replaceState(null, '', url); } catch (e) {}
                 }
+                setShareUrl(url);
+                setShareCopied(false);
+                setShortUrl('');
+                setShortError('');
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(() => setShareCopied(true)).catch(() => {});
+                }
+            };
+
+            // اختصار الرابط عبر خدمة is.gd (تعمل فقط عند وجود اتصال بالإنترنت)
+            const handleShortenUrl = () => {
+                if (!shareUrl || shortBusy) return;
+                setShortBusy(true);
+                setShortError('');
+                fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(shareUrl))
+                    .then(r => r.json())
+                    .then(j => {
+                        if (j && j.shorturl) {
+                            setShortUrl(j.shorturl);
+                            setShareCopied(false);
+                            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j.shorturl).then(() => setShareCopied(true)).catch(() => {});
+                        } else {
+                            setShortError('تعذّر اختصار الرابط حالياً، استخدم الرابط الكامل.');
+                        }
+                    })
+                    .catch(() => setShortError('تعذّر اختصار الرابط حالياً، استخدم الرابط الكامل.'))
+                    .then(() => setShortBusy(false));
+            };
+
+            const copyShareUrl = () => {
+                const toCopy = shortUrl || shareUrl;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(toCopy).then(() => setShareCopied(true)).catch(() => {});
+                }
+                if (shareInputRef.current) { shareInputRef.current.select(); try { document.execCommand('copy'); setShareCopied(true); } catch (e) {} }
             };
 
             useEffect(() => {
@@ -2523,17 +2580,20 @@
                                                         </div>
                                                     )}
 
-                                                    <div className="flex w-full h-full pb-6 pt-1 px-1 gap-1">
-                                                        {Array.from({length: Math.floor(calc.width / 2.5)}).map((_, i) => (
-                                                            <div key={i} className="flex-1 border-2 border-white rounded-sm flex items-center justify-center bg-slate-400/20">
-                                                                <Icon name="car" className="w-5 h-5 text-slate-500 rotate-180 opacity-80" />
+                                                    {/* مواقف بزاوية 45 درجة: طول الرصيف لكل موقف = 2.5م ÷ جا45 ≈ 3.54م */}
+                                                    <div className="flex w-full h-full pb-6 pt-1 px-1 gap-1 -mx-2">
+                                                        {Array.from({length: Math.floor(calc.width / 3.54)}).map((_, i) => (
+                                                            <div key={i} className="flex-1 border-2 border-white rounded-sm flex items-center justify-center bg-slate-400/20" style={{ transform: 'skewX(-45deg)' }}>
+                                                                <span className="flex items-center justify-center" style={{ transform: 'skewX(45deg) rotate(-45deg)' }}>
+                                                                    <Icon name="car" className="w-5 h-5 text-slate-500 opacity-80" />
+                                                                </span>
                                                             </div>
                                                         ))}
                                                     </div>
                                                     <div className="absolute bottom-1 left-0 right-0 flex justify-center z-10 pointer-events-none">
                                                         <div className="flex items-center gap-2 bg-slate-800 text-white px-3 py-1 rounded-md shadow text-xs font-bold">
                                                             <Icon name="parking-square" className="w-4 h-4 text-blue-400" />
-                                                            <span>مواقف سيارات (~{Math.floor(calc.width / 2.5)} موقف)</span>
+                                                            <span>مواقف سيارات بزاوية 45° (~{Math.floor(calc.width / 3.54)} موقف)</span>
                                                             <span className="text-slate-300 text-[10px]">({formatDisplay(calc.width, 1)}م × {formatDisplay(landAreas.parkingDepth, 1)}م)</span>
                                                         </div>
                                                     </div>
@@ -3142,6 +3202,56 @@
                             </div>
                         </div>
                     </main>
+
+                    {shareUrl && (
+                        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 print:hidden" onClick={() => setShareUrl('')}>
+                            <div className="absolute inset-0 bg-[#30261D]/70 backdrop-blur-sm"></div>
+                            <div className="relative w-full max-w-xl bg-white rounded-[2rem] shadow-[0_25px_60px_rgba(48,38,29,0.45)] border border-[#BD8F3F]/30 overflow-hidden fade-in" onClick={(e) => e.stopPropagation()}>
+                                <div className="bg-gradient-to-l from-[#30261D] via-[#3d2f22] to-[#8C3B19] px-6 py-5 flex items-center justify-between gap-4">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="p-2.5 bg-white/15 text-[#BD8F3F] rounded-xl shrink-0"><Icon name="share-2" className="w-5 h-5" /></div>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="font-black text-white text-lg">مشاركة الدراسة</span>
+                                            <span className="text-[10px] font-bold text-[#BD8F3F] uppercase tracking-[0.2em]" dir="ltr">Share Feasibility Study</span>
+                                        </div>
+                                    </div>
+                                    <button onClick={() => setShareUrl('')} className="p-2 rounded-xl bg-white/10 text-white/70 hover:bg-white/20 hover:text-white transition-colors shrink-0"><Icon name="x" className="w-5 h-5" /></button>
+                                </div>
+                                <div className="p-6 space-y-4">
+                                    <p className="text-sm font-bold text-slate-600 leading-relaxed">الرابط التالي يحمل بيانات الدراسة الحالية بالكامل. أي شخص يفتحه سيشاهد نفس الأرقام مباشرة.</p>
+                                    <div className="flex items-center gap-2 bg-slate-50 border-2 border-slate-200 rounded-2xl p-2 focus-within:border-[#BD8F3F]">
+                                        <input ref={shareInputRef} readOnly value={shortUrl || shareUrl} onFocus={(e) => e.target.select()} dir="ltr" className="flex-1 min-w-0 bg-transparent text-xs font-bold text-slate-600 px-2 py-2 truncate" style={{ textAlign: 'left' }} />
+                                        <button onClick={copyShareUrl} className={`shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-sm transition-all ${shareCopied ? 'bg-emerald-600 text-white' : 'bg-[#BD8F3F] text-white hover:bg-[#8C3B19]'}`}>
+                                            <Icon name={shareCopied ? 'check' : 'copy'} className="w-4 h-4" />
+                                            <span>{shareCopied ? 'تم النسخ' : 'نسخ الرابط'}</span>
+                                        </button>
+                                    </div>
+                                    {!shortUrl && (
+                                        <button onClick={handleShortenUrl} disabled={shortBusy} className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-[#BD8F3F]/50 text-[#8C3B19] font-black text-sm hover:bg-[#FFFAF3] transition-all disabled:opacity-60">
+                                            <Icon name={shortBusy ? 'loader-2' : 'link'} className={`w-4 h-4 ${shortBusy ? 'animate-spin' : ''}`} />
+                                            <span>{shortBusy ? 'جاري الاختصار...' : 'تحويله إلى رابط قصير'}</span>
+                                        </button>
+                                    )}
+                                    {shortUrl && (
+                                        <div className="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl p-3.5">
+                                            <Icon name="check-circle" className="w-4 h-4 text-emerald-600 shrink-0" />
+                                            <span className="text-[11px] font-bold text-emerald-700 leading-relaxed">تم اختصار الرابط. يمكنك الآن لصقه في أي رسالة.</span>
+                                        </div>
+                                    )}
+                                    {shortError && (
+                                        <div className="flex items-center gap-2.5 bg-rose-50 border border-rose-200 rounded-xl p-3.5">
+                                            <Icon name="alert-circle" className="w-4 h-4 text-rose-600 shrink-0" />
+                                            <span className="text-[11px] font-bold text-rose-700 leading-relaxed">{shortError}</span>
+                                        </div>
+                                    )}
+                                    <div className="flex items-start gap-2.5 bg-[#FFFAF3] border border-[#BD8F3F]/25 rounded-xl p-3.5">
+                                        <Icon name="info" className="w-4 h-4 text-[#8C3B19] shrink-0 mt-0.5" />
+                                        <span className="text-[11px] font-bold text-[#8C3B19] leading-relaxed">الرابط الكامل طويل لأنه يحمل كل أرقام الدراسة بدون خادم. لرابط ثابت وقصير، انشر الدراسة على الموقع ثم شارك عنوانه مباشرة.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
             );
         };
